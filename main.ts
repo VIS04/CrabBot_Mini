@@ -168,9 +168,11 @@ namespace CrabBotMini {
     const LEVEL_PITCH_SIGN = 1;
     const LEVEL_ROLL_SIGN = 1;
 
-    // --- 6. Precomputed Smooth Trajectory Tables (Index 0..6) ---
+    // --- 6. Precomputed Smooth Trajectory Tables (Index 0..6 and 0..12) ---
     const SWING_CUBIC_1000: number[] = [0, 74, 259, 500, 741, 926, 1000];
     const SWING_SIN_1000: number[] = [0, 250, 750, 1000, 750, 250, 0];
+    const SWING_CUBIC_12: number[] = [0, 20, 74, 156, 259, 377, 500, 623, 741, 844, 926, 980, 1000];
+    const SWING_SIN_12: number[] = [0, 67, 250, 500, 750, 933, 1000, 933, 750, 500, 250, 67, 0];
 
     // --- 7. Runtime & FSM State ---
     let isWalking = false;
@@ -289,6 +291,19 @@ namespace CrabBotMini {
 
     function interpLinear(startVal: number, endVal: number, sIdx: number): number {
         return startVal + Math.idiv((endVal - startVal) * sIdx, 6);
+    }
+
+    function calcSwingLift12(z0: number, liftH: number, sIdx: number): number {
+        return z0 + Math.idiv(liftH * SWING_SIN_12[sIdx], 1000);
+    }
+
+    function interpCubic12(startVal: number, endVal: number, sIdx: number): number {
+        const c = SWING_CUBIC_12[sIdx];
+        return startVal + Math.idiv((endVal - startVal) * c, 1000);
+    }
+
+    function interpLinear12(startVal: number, endVal: number, sIdx: number): number {
+        return startVal + Math.idiv((endVal - startVal) * sIdx, 12);
     }
 
     function pauseInterruptible(totalMs: number): boolean {
@@ -414,8 +429,9 @@ namespace CrabBotMini {
     }
 
     function runCrawlGaitCycle(): void {
-        const staggerMs = Math.idiv(gaitStepDelay, 5);
-        const remMs = gaitStepDelay - staggerMs * 4;
+        const halfDelay = Math.max(15, Math.idiv(gaitStepDelay, 2));
+        const staggerMs = Math.idiv(halfDelay, 5);
+        const remMs = halfDelay - staggerMs * 4;
 
         if (!isWalking || isCancelled()) {
             inGaitStance = false;
@@ -473,13 +489,13 @@ namespace CrabBotMini {
         let eFr = BASE_FR_NEUTRAL + DIR_FR * calcStanceOffset(1, 6, ampFr);
         let eRr = BASE_RR_NEUTRAL + DIR_RR * calcStanceOffset(2, 6, ampRr);
 
-        for (let s = 1; s <= 6; s++) {
+        for (let s = 1; s <= 12; s++) {
             if (!isWalking || isCancelled()) { inGaitStance = false; return; }
-            driveServo(5, S6, calcSwingLift(LIFT_FL_DOWN, LIFT_H_FL, s), staggerMs);
-            driveServo(4, S5, interpCubic(sFl, eFl, s), staggerMs);
-            driveServo(6, S7, interpLinear(sRl, eRl, s), staggerMs);
-            driveServo(0, S1, interpLinear(sFr, eFr, s), staggerMs);
-            driveServo(2, S3, interpLinear(sRr, eRr, s), remMs);
+            driveServo(5, S6, calcSwingLift12(LIFT_FL_DOWN, LIFT_H_FL, s), staggerMs);
+            driveServo(4, S5, interpCubic12(sFl, eFl, s), staggerMs);
+            driveServo(6, S7, interpLinear12(sRl, eRl, s), staggerMs);
+            driveServo(0, S1, interpLinear12(sFr, eFr, s), staggerMs);
+            driveServo(2, S3, interpLinear12(sRr, eRr, s), remMs);
         }
         setServoExact(5, S6, LIFT_FL_DOWN, 3);
 
@@ -493,13 +509,13 @@ namespace CrabBotMini {
         eRl = BASE_RL_NEUTRAL + DIR_RL * calcStanceOffset(1, 6, ampRl);
         eFr = BASE_FR_NEUTRAL + DIR_FR * calcStanceOffset(2, 6, ampFr);
 
-        for (let s = 1; s <= 6; s++) {
+        for (let s = 1; s <= 12; s++) {
             if (!isWalking || isCancelled()) { inGaitStance = false; return; }
-            driveServo(3, S4, calcSwingLift(LIFT_RR_DOWN, LIFT_H_RR, s), staggerMs);
-            driveServo(2, S3, interpCubic(sRr, eRr, s), staggerMs);
-            driveServo(4, S5, interpLinear(sFl, eFl, s), staggerMs);
-            driveServo(6, S7, interpLinear(sRl, eRl, s), staggerMs);
-            driveServo(0, S1, interpLinear(sFr, eFr, s), remMs);
+            driveServo(3, S4, calcSwingLift12(LIFT_RR_DOWN, LIFT_H_RR, s), staggerMs);
+            driveServo(2, S3, interpCubic12(sRr, eRr, s), staggerMs);
+            driveServo(4, S5, interpLinear12(sFl, eFl, s), staggerMs);
+            driveServo(6, S7, interpLinear12(sRl, eRl, s), staggerMs);
+            driveServo(0, S1, interpLinear12(sFr, eFr, s), remMs);
         }
         setServoExact(3, S4, LIFT_RR_DOWN, 3);
 
@@ -513,13 +529,13 @@ namespace CrabBotMini {
         eFl = BASE_FL_NEUTRAL + DIR_FL * calcStanceOffset(1, 6, ampFl);
         eRl = BASE_RL_NEUTRAL + DIR_RL * calcStanceOffset(2, 6, ampRl);
 
-        for (let s = 1; s <= 6; s++) {
+        for (let s = 1; s <= 12; s++) {
             if (!isWalking || isCancelled()) { inGaitStance = false; return; }
-            driveServo(1, S2, calcSwingLift(LIFT_FR_DOWN, LIFT_H_FR, s), staggerMs);
-            driveServo(0, S1, interpCubic(sFr, eFr, s), staggerMs);
-            driveServo(2, S3, interpLinear(sRr, eRr, s), staggerMs);
-            driveServo(4, S5, interpLinear(sFl, eFl, s), staggerMs);
-            driveServo(6, S7, interpLinear(sRl, eRl, s), remMs);
+            driveServo(1, S2, calcSwingLift12(LIFT_FR_DOWN, LIFT_H_FR, s), staggerMs);
+            driveServo(0, S1, interpCubic12(sFr, eFr, s), staggerMs);
+            driveServo(2, S3, interpLinear12(sRr, eRr, s), staggerMs);
+            driveServo(4, S5, interpLinear12(sFl, eFl, s), staggerMs);
+            driveServo(6, S7, interpLinear12(sRl, eRl, s), remMs);
         }
         setServoExact(1, S2, LIFT_FR_DOWN, 3);
 
@@ -533,13 +549,13 @@ namespace CrabBotMini {
         eRr = BASE_RR_NEUTRAL + DIR_RR * calcStanceOffset(1, 6, ampRr);
         eFl = BASE_FL_NEUTRAL + DIR_FL * calcStanceOffset(2, 6, ampFl);
 
-        for (let s = 1; s <= 6; s++) {
+        for (let s = 1; s <= 12; s++) {
             if (!isWalking || isCancelled()) { inGaitStance = false; return; }
-            driveServo(7, S8, calcSwingLift(LIFT_RL_DOWN, LIFT_H_RL, s), staggerMs);
-            driveServo(6, S7, interpCubic(sRl, eRl, s), staggerMs);
-            driveServo(0, S1, interpLinear(sFr, eFr, s), staggerMs);
-            driveServo(2, S3, interpLinear(sRr, eRr, s), staggerMs);
-            driveServo(4, S5, interpLinear(sFl, eFl, s), remMs);
+            driveServo(7, S8, calcSwingLift12(LIFT_RL_DOWN, LIFT_H_RL, s), staggerMs);
+            driveServo(6, S7, interpCubic12(sRl, eRl, s), staggerMs);
+            driveServo(0, S1, interpLinear12(sFr, eFr, s), staggerMs);
+            driveServo(2, S3, interpLinear12(sRr, eRr, s), staggerMs);
+            driveServo(4, S5, interpLinear12(sFl, eFl, s), remMs);
         }
         setServoExact(7, S8, LIFT_RL_DOWN, 3);
     }
