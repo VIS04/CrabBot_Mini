@@ -1258,4 +1258,13 @@ namespace CrabBotMini {
     export function currentMode(): CrabBotMode {
         return activeMode;
     }
+
+    /**
+     * Set a single servo channel (0..7) within safe mechanical limits (for BLE control).
+     */
+    //% blockHidden=true
+    export function setServoChannel(channel: number, angle: number): void {
+        if (channel < 0 || channel > 7) return;
+        setServoExact(channel, channel, angle, 0);
+    }
 }
