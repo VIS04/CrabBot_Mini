@@ -132,10 +132,10 @@ namespace CrabBotMini {
     const LIFT_FL_DOWN = 170;
     const LIFT_RL_DOWN = 170;
 
-    const LIFT_H_FR = 32;
-    const LIFT_H_RR = 32;
-    const LIFT_H_FL = -32;
-    const LIFT_H_RL = -30;
+    const LIFT_H_FR = 24;
+    const LIFT_H_RR = 24;
+    const LIFT_H_FL = -24;
+    const LIFT_H_RL = -22;
 
     const SERVO_MIN: number[] = [38, 0, 50, 0, 52, 0, 33, 0];
     const SERVO_MAX: number[] = [110, 180, 132, 180, 130, 180, 115, 180];
