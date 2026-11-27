@@ -170,7 +170,7 @@ namespace CrabBotMini {
 
     // --- 6. Precomputed Smooth Trajectory Tables (Index 0..6) ---
     const SWING_CUBIC_1000: number[] = [0, 74, 259, 500, 741, 926, 1000];
-    const SWING_SIN_1000: number[] = [0, 500, 866, 1000, 866, 500, 0];
+    const SWING_SIN_1000: number[] = [0, 250, 750, 1000, 750, 250, 0];
 
     // --- 7. Runtime & FSM State ---
     let isWalking = false;
@@ -410,7 +410,7 @@ namespace CrabBotMini {
     function applySpeed(speed: number): void {
         const s = clampVal(speed, 1, 10);
         currentSpeed = s;
-        gaitStepDelay = Math.max(30, 50 - s * 2);
+        gaitStepDelay = Math.max(30, 40 - s);
     }
 
     function runCrawlGaitCycle(): void {
