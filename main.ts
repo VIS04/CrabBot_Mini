@@ -189,6 +189,7 @@ namespace CrabBotMini {
     const ACTION_SPIN_RIGHT = 6;
     const ACTION_WAVE = 7;
     const ACTION_DANCE = 8;
+    const ACTION_JOYSTICK = 9;
 
     let activeMode: CrabBotMode = CrabBotMode.Stand;
     let pendingMode: CrabBotMode = CrabBotMode.Stand;
@@ -1111,11 +1112,14 @@ namespace CrabBotMini {
                         action == ACTION_TURN_LEFT ||
                         action == ACTION_TURN_RIGHT ||
                         action == ACTION_SPIN_LEFT ||
-                        action == ACTION_SPIN_RIGHT
+                        action == ACTION_SPIN_RIGHT ||
+                        action == ACTION_JOYSTICK
                     ) {
                         if (recoverToStance() && !isCancelled()) {
                             isWalking = true;
-                            configureGaitForAction(action);
+                            if (action != ACTION_JOYSTICK) {
+                                configureGaitForAction(action);
+                            }
                             while (isWalking && !isCancelled() && !modeIsTimedOut()) {
                                 runCrawlGaitCycle();
                             }
@@ -1282,5 +1286,42 @@ namespace CrabBotMini {
     export function setServoChannel(channel: number, angle: number): void {
         if (channel < 0 || channel > 7) return;
         setServoExact(channel, channel, angle, 0);
+    }
+
+    /**
+     * Live 2D differential drive for BLE joystick (xPct: -100..100 left/right, yPct: -100..100 rev/fwd).
+     */
+    //% blockHidden=true
+    export function driveJoystick(xPct: number, yPct: number): void {
+        const x = clampVal(xPct, -100, 100);
+        const y = clampVal(yPct, -100, 100);
+        const mag = Math.max(absVal(x), absVal(y));
+        applySpeed(clampVal(Math.idiv(mag + 9, 10), 1, 10));
+
+        if (absVal(y) < 20) {
+            // Pure spin left/right
+            const spinDir = x >= 0 ? -1 : 1;
+            setLegAmplitude(LEG_FL, -spinDir * SWING_AMP);
+            setLegAmplitude(LEG_RL, -spinDir * SWING_AMP);
+            setLegAmplitude(LEG_FR, spinDir * SWING_AMP);
+            setLegAmplitude(LEG_RR, spinDir * SWING_AMP);
+        } else {
+            // Combined forward/reverse + differential steering
+            const dirY = y >= 0 ? 1 : -1;
+            const steerK = Math.idiv(x * MAX_TURN_PCT, 100);
+            const aLeft = dirY * Math.idiv(SWING_AMP * (100 + steerK), 100);
+            const aRight = dirY * Math.idiv(SWING_AMP * (100 - steerK), 100);
+            setLegAmplitude(LEG_FL, aLeft);
+            setLegAmplitude(LEG_RL, aLeft);
+            setLegAmplitude(LEG_FR, aRight);
+            setLegAmplitude(LEG_RR, aRight);
+        }
+
+        if (!isWalking) {
+            if (activeMode != CrabBotMode.Run) {
+                queueMode(CrabBotMode.Run);
+            }
+            queueRunAction(ACTION_JOYSTICK, 60000);
+        }
     }
 }
