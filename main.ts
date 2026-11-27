@@ -99,9 +99,8 @@ namespace CrabBotMini {
         pins.i2cWriteBuffer(PCA9685_ADD, buf);
     }
 
-    function writeServo270(channel: number, value: number): void {
-        const newvalue = Math.map(value, 0, 270, 0, 180);
-        const us = newvalue * 1800 / 180 + 600;
+    function writeServo180(channel: number, value: number): void {
+        const us = value * 1800 / 180 + 600;
         const pwm = us * 4096 / 20000;
         setPwm(channel, 0, pwm);
     }
@@ -112,38 +111,38 @@ namespace CrabBotMini {
     const LEG_RL = 2;
     const LEG_RR = 3;
 
-    // --- 2. Calibration & Neutral X-Stance (30 deg Front / 30 deg Back) ---
-    const BASE_FR_NEUTRAL = 200;
-    const BASE_RR_NEUTRAL = 140;
-    const BASE_FL_NEUTRAL = 35;
-    const BASE_RL_NEUTRAL = 110;
+    // --- 2. Calibration & Neutral X-Stance (0..180 deg scale) ---
+    const BASE_FR_NEUTRAL = 75;
+    const BASE_RR_NEUTRAL = 90;
+    const BASE_FL_NEUTRAL = 90;
+    const BASE_RL_NEUTRAL = 75;
 
     const DIR_FR = 1;
     const DIR_RR = 1;
     const DIR_FL = -1;
     const DIR_RL = -1;
 
-    const LIFT_FR_REST = 85;
-    const LIFT_RR_REST = 85;
-    const LIFT_FL_REST = 260;
-    const LIFT_RL_REST = 260;
+    const LIFT_FR_REST = 45;
+    const LIFT_RR_REST = 45;
+    const LIFT_FL_REST = 170;
+    const LIFT_RL_REST = 170;
 
-    const LIFT_FR_DOWN = 85;
-    const LIFT_RR_DOWN = 85;
-    const LIFT_FL_DOWN = 260;
-    const LIFT_RL_DOWN = 260;
+    const LIFT_FR_DOWN = 45;
+    const LIFT_RR_DOWN = 45;
+    const LIFT_FL_DOWN = 170;
+    const LIFT_RL_DOWN = 170;
 
-    const LIFT_H_FR = 60;
-    const LIFT_H_RR = 60;
-    const LIFT_H_FL = -60;
-    const LIFT_H_RL = -55;
+    const LIFT_H_FR = 32;
+    const LIFT_H_RR = 32;
+    const LIFT_H_FL = -32;
+    const LIFT_H_RL = -30;
 
-    const SERVO_MIN: number[] = [165, 78, 112, 78, 10, 195, 82, 200];
-    const SERVO_MAX: number[] = [235, 242, 172, 150, 65, 265, 138, 265];
+    const SERVO_MIN: number[] = [38, 0, 50, 0, 52, 0, 33, 0];
+    const SERVO_MAX: number[] = [110, 180, 132, 180, 130, 180, 115, 180];
 
     // --- 3. Stride & Differential Turning Parameters ---
     const SWING_AMP = 18;
-    const MAX_SAFE_AMP = 25;
+    const MAX_SAFE_AMP = 26;
     const MAX_TURN_PCT = 70;
     const DEFAULT_TURN_PCT = 40;
 
@@ -151,20 +150,20 @@ namespace CrabBotMini {
     let ampFr = 18;
     let ampRl = 18;
     let ampRr = 18;
-    let gaitStepDelay = 24;
-    let currentSpeed = 5;
+    let gaitStepDelay = 30;
+    let currentSpeed = 10;
     let currentTurnPct = DEFAULT_TURN_PCT;
 
     // --- 4. Happy Dance Calibration Parameters ---
-    const DANCE_H_AMP = 22;
-    const DANCE_V_AMP = 55;
+    const DANCE_H_AMP = 24;
+    const DANCE_V_AMP = 37;
 
     // --- 5. Self-Leveling Mode Parameters ---
     const LEVEL_DEADBAND_DEG = 2;
-    const LEVEL_KP_100 = 40;
+    const LEVEL_KP_100 = 27;
     const LEVEL_FILTER_ALPHA_100 = 60;
-    const MAX_LEVEL_STEP = 5;
-    const MAX_LEVEL_CROUCH = 55;
+    const MAX_LEVEL_STEP = 3;
+    const MAX_LEVEL_CROUCH = 45;
     const LEVEL_SETTLE_MS = 30;
     const LEVEL_PITCH_SIGN = 1;
     const LEVEL_ROLL_SIGN = 1;
@@ -250,7 +249,7 @@ namespace CrabBotMini {
         const diff = absVal(clamped - lastServo[idx]);
         if (!servoInitialized || diff >= 2) {
             lastServo[idx] = clamped;
-            writeServo270(port, clamped);
+            writeServo180(port, clamped);
         }
         if (pauseMs > 0 && !(servoInitialized && isCancelled())) {
             basic.pause(pauseMs);
@@ -262,7 +261,7 @@ namespace CrabBotMini {
         const clamped = clampServoAngle(idx, angle);
         if (!servoInitialized || lastServo[idx] != clamped) {
             lastServo[idx] = clamped;
-            writeServo270(port, clamped);
+            writeServo180(port, clamped);
         }
         if (pauseMs > 0 && !(servoInitialized && isCancelled())) {
             basic.pause(pauseMs);
@@ -411,7 +410,7 @@ namespace CrabBotMini {
     function applySpeed(speed: number): void {
         const s = clampVal(speed, 1, 10);
         currentSpeed = s;
-        gaitStepDelay = 44 - s * 4;
+        gaitStepDelay = Math.max(30, 70 - s * 4);
     }
 
     function runCrawlGaitCycle(): void {
@@ -443,10 +442,10 @@ namespace CrabBotMini {
                 driveServo(5, S6, interpCubic(s5V, LIFT_FL_DOWN, s), staggerMs);
                 driveServo(7, S8, interpCubic(s7V, LIFT_RL_DOWN, s), staggerMs);
             }
-            setServoExact(1, S2, LIFT_FR_DOWN, 0);
-            setServoExact(3, S4, LIFT_RR_DOWN, 0);
-            setServoExact(5, S6, LIFT_FL_DOWN, 0);
-            setServoExact(7, S8, LIFT_RL_DOWN, 0);
+            setServoExact(1, S2, LIFT_FR_DOWN, 3);
+            setServoExact(3, S4, LIFT_RR_DOWN, 3);
+            setServoExact(5, S6, LIFT_FL_DOWN, 3);
+            setServoExact(7, S8, LIFT_RL_DOWN, 3);
         }
 
         const p1RlStart = BASE_RL_NEUTRAL + DIR_RL * ampRl;
@@ -460,7 +459,7 @@ namespace CrabBotMini {
                 driveServo(7, S8, calcSwingLift(LIFT_RL_DOWN, Math.idiv(LIFT_H_RL, 2), s), staggerMs);
                 driveServo(6, S7, interpCubic(rlS0, p1RlStart, s), staggerMs * 2);
             }
-            setServoExact(7, S8, LIFT_RL_DOWN, 0);
+            setServoExact(7, S8, LIFT_RL_DOWN, 3);
         }
         inGaitStance = true;
 
@@ -482,7 +481,7 @@ namespace CrabBotMini {
             driveServo(0, S1, interpLinear(sFr, eFr, s), staggerMs);
             driveServo(2, S3, interpLinear(sRr, eRr, s), remMs);
         }
-        setServoExact(5, S6, LIFT_FL_DOWN, 0);
+        setServoExact(5, S6, LIFT_FL_DOWN, 3);
 
         // PHASE 2: RR Moves
         sRr = lastServo[2];
@@ -502,7 +501,7 @@ namespace CrabBotMini {
             driveServo(6, S7, interpLinear(sRl, eRl, s), staggerMs);
             driveServo(0, S1, interpLinear(sFr, eFr, s), remMs);
         }
-        setServoExact(3, S4, LIFT_RR_DOWN, 0);
+        setServoExact(3, S4, LIFT_RR_DOWN, 3);
 
         // PHASE 3: FR Moves
         sFr = lastServo[0];
@@ -522,7 +521,7 @@ namespace CrabBotMini {
             driveServo(4, S5, interpLinear(sFl, eFl, s), staggerMs);
             driveServo(6, S7, interpLinear(sRl, eRl, s), remMs);
         }
-        setServoExact(1, S2, LIFT_FR_DOWN, 0);
+        setServoExact(1, S2, LIFT_FR_DOWN, 3);
 
         // PHASE 4: RL Moves
         sRl = lastServo[6];
@@ -542,7 +541,7 @@ namespace CrabBotMini {
             driveServo(2, S3, interpLinear(sRr, eRr, s), staggerMs);
             driveServo(4, S5, interpLinear(sFl, eFl, s), remMs);
         }
-        setServoExact(7, S8, LIFT_RL_DOWN, 0);
+        setServoExact(7, S8, LIFT_RL_DOWN, 3);
     }
 
     function enterStand(): boolean {
@@ -566,16 +565,16 @@ namespace CrabBotMini {
         if (servoInitialized && (actionToken != standToken || isCancelled())) return false;
 
         // 1 deg torque-relief nudge
-        writeServo270(S2, clampServoAngle(1, LIFT_FR_REST + 1));
+        writeServo180(S2, clampServoAngle(1, LIFT_FR_REST + 1));
         basic.pause(10);
         if (servoInitialized && (actionToken != standToken || isCancelled())) return false;
-        writeServo270(S4, clampServoAngle(3, LIFT_RR_REST + 1));
+        writeServo180(S4, clampServoAngle(3, LIFT_RR_REST + 1));
         basic.pause(10);
         if (servoInitialized && (actionToken != standToken || isCancelled())) return false;
-        writeServo270(S6, clampServoAngle(5, LIFT_FL_REST - 1));
+        writeServo180(S6, clampServoAngle(5, LIFT_FL_REST - 1));
         basic.pause(10);
         if (servoInitialized && (actionToken != standToken || isCancelled())) return false;
-        writeServo270(S8, clampServoAngle(7, LIFT_RL_REST - 1));
+        writeServo180(S8, clampServoAngle(7, LIFT_RL_REST - 1));
         basic.pause(25);
         if (servoInitialized && (actionToken != standToken || isCancelled())) return false;
 
@@ -611,32 +610,49 @@ namespace CrabBotMini {
         inGaitStance = false;
         if (isCancelled()) return;
 
-        // 1. Step Rear Right forward under middle of right side
+        // 1. Step Rear Right forward (+27°) under middle-front of right side
         const s3Start = lastServo[2];
+        const rrMid = BASE_RR_NEUTRAL + 27;
+        const rrPlant = LIFT_RR_DOWN - 7;
         for (let s = 1; s <= 6; s++) {
             if (isCancelled()) return;
-            driveServo(3, S4, calcSwingLift(LIFT_RR_DOWN, 55, s), 8);
-            driveServo(2, S3, interpCubic(s3Start, 168, s), 12);
+            driveServo(3, S4, calcSwingLift(LIFT_RR_DOWN, 37, s), 8);
+            driveServo(2, S3, interpCubic(s3Start, rrMid, s), 12);
         }
-        setServoExact(3, S4, 80, 15);
-        setServoExact(2, S3, 168, 15);
+        setServoExact(3, S4, rrPlant, 15);
+        setServoExact(2, S3, rrMid, 15);
 
-        // 2. Tilt weight back-left
-        const s6Start = lastServo[5];
+        // 2a. Step Front Left forward (-35°) so FL-RR diagonal is well ahead of CoG
+        const s5Start = lastServo[4];
+        const flSupport = BASE_FL_NEUTRAL - 35;
+        const flTilt = LIFT_FL_REST + 3;
+        for (let s = 1; s <= 6; s++) {
+            if (isCancelled()) return;
+            driveServo(5, S6, calcSwingLift(LIFT_FL_REST, -37, s), 8);
+            driveServo(4, S5, interpCubic(s5Start, flSupport, s), 12);
+        }
+        setServoExact(5, S6, flTilt, 15);
+        setServoExact(4, S5, flSupport, 15);
+
+        // 2b. Gently crouch Rear Left (-15°) to help tilt weight back-left
         const s8Start = lastServo[7];
+        const rlTilt = LIFT_RL_REST - 15;
         for (let s = 1; s <= 6; s++) {
             if (isCancelled()) return;
-            driveServo(5, S6, interpCubic(s6Start, 265, s), 6);
-            driveServo(7, S8, interpCubic(s8Start, 205, s), 12);
+            driveServo(7, S8, interpCubic(s8Start, rlTilt, s), 12);
         }
 
-        // 3. Lift Front Right and wave 3 times
+        // 3. Lift Front Right out in front and wave 3 times (100°..170°)
         const s1Start = lastServo[0];
         const s2Start = lastServo[1];
+        const frWaveHi = LIFT_FR_REST + 125;
+        const frWaveLo = LIFT_FR_REST + 55;
+        const frWaveOut = BASE_FR_NEUTRAL + 20;
+        const frWaveIn = BASE_FR_NEUTRAL + 7;
         for (let s = 1; s <= 6; s++) {
             if (isCancelled()) return;
-            driveServo(1, S2, interpCubic(s2Start, 220, s), 10);
-            driveServo(0, S1, interpCubic(s1Start, 225, s), 14);
+            driveServo(1, S2, interpCubic(s2Start, frWaveHi - 7, s), 10);
+            driveServo(0, S1, interpCubic(s1Start, frWaveOut, s), 14);
         }
 
         for (let i = 0; i < 3; i++) {
@@ -645,30 +661,31 @@ namespace CrabBotMini {
             const s2A = lastServo[1];
             for (let s = 1; s <= 6; s++) {
                 if (isCancelled()) return;
-                driveServo(0, S1, interpCubic(s1A, 180, s), 8);
-                driveServo(1, S2, interpCubic(s2A, 200, s), 14);
+                driveServo(0, S1, interpCubic(s1A, frWaveIn, s), 8);
+                driveServo(1, S2, interpCubic(s2A, frWaveLo, s), 14);
             }
             const s1B = lastServo[0];
             const s2B = lastServo[1];
             for (let s = 1; s <= 6; s++) {
                 if (isCancelled()) return;
-                driveServo(0, S1, interpCubic(s1B, 225, s), 8);
-                driveServo(1, S2, interpCubic(s2B, 240, s), 14);
+                driveServo(0, S1, interpCubic(s1B, frWaveOut, s), 8);
+                driveServo(1, S2, interpCubic(s2B, frWaveHi, s), 14);
             }
         }
 
         // 4. Plant Front Right firmly
         const s1End = lastServo[0];
         const s2End = lastServo[1];
+        const frPlant = LIFT_FR_DOWN - 3;
         for (let s = 1; s <= 6; s++) {
             if (isCancelled()) return;
             driveServo(0, S1, interpCubic(s1End, BASE_FR_NEUTRAL, s), 10);
-            driveServo(1, S2, interpCubic(s2End, 80, s), 18);
+            driveServo(1, S2, interpCubic(s2End, frPlant, s), 18);
         }
         setServoExact(0, S1, BASE_FR_NEUTRAL, 10);
-        setServoExact(1, S2, 80, 30);
+        setServoExact(1, S2, frPlant, 30);
 
-        // 5. Level left side
+        // 5a. Level left side
         const s6Cur = lastServo[5];
         const s8Cur = lastServo[7];
         for (let s = 1; s <= 6; s++) {
@@ -679,11 +696,21 @@ namespace CrabBotMini {
         setServoExact(5, S6, LIFT_FL_REST, 10);
         setServoExact(7, S8, LIFT_RL_REST, 20);
 
+        // 5b. Step Front Left back to neutral
+        const s5Cur = lastServo[4];
+        for (let s = 1; s <= 6; s++) {
+            if (isCancelled()) return;
+            driveServo(5, S6, calcSwingLift(LIFT_FL_REST, -37, s), 8);
+            driveServo(4, S5, interpCubic(s5Cur, BASE_FL_NEUTRAL, s), 12);
+        }
+        setServoExact(5, S6, LIFT_FL_REST, 10);
+        setServoExact(4, S5, BASE_FL_NEUTRAL, 10);
+
         // 6. Return Rear Right
         const s3Cur = lastServo[2];
         for (let s = 1; s <= 6; s++) {
             if (isCancelled()) return;
-            driveServo(3, S4, calcSwingLift(LIFT_RR_REST, 55, s), 8);
+            driveServo(3, S4, calcSwingLift(LIFT_RR_REST, 37, s), 8);
             driveServo(2, S3, interpCubic(s3Cur, BASE_RR_NEUTRAL, s), 12);
         }
         setServoExact(3, S4, LIFT_RR_REST, 10);
