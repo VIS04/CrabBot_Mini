@@ -247,7 +247,7 @@ namespace CrabBotMini {
         if (servoInitialized && isCancelled()) return;
         const clamped = clampServoAngle(idx, angle);
         const diff = absVal(clamped - lastServo[idx]);
-        if (!servoInitialized || diff >= 2) {
+        if (!servoInitialized || diff >= 1) {
             lastServo[idx] = clamped;
             writeServo180(port, clamped);
         }
@@ -410,7 +410,7 @@ namespace CrabBotMini {
     function applySpeed(speed: number): void {
         const s = clampVal(speed, 1, 10);
         currentSpeed = s;
-        gaitStepDelay = Math.max(30, 70 - s * 4);
+        gaitStepDelay = Math.max(30, 50 - s * 2);
     }
 
     function runCrawlGaitCycle(): void {
